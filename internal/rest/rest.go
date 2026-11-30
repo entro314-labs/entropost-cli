@@ -34,7 +34,8 @@ func New(baseURL string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := cfg.Logins[baseURL]; !ok {
+	// A login without tokens is a logged-out host that keeps its client id.
+	if login, ok := cfg.Logins[baseURL]; !ok || login.AccessToken == "" {
 		return nil, ErrNotLoggedIn
 	}
 	return &Client{BaseURL: baseURL, HTTPClient: http.DefaultClient, cfg: cfg, now: time.Now}, nil

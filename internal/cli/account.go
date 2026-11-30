@@ -97,11 +97,14 @@ func (g *globals) logoutCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, ok := cfg.Logins[g.base()]; !ok {
+			login, ok := cfg.Logins[g.base()]
+			if !ok || login.AccessToken == "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "Not logged in to %s\n", g.base())
 				return nil
 			}
-			delete(cfg.Logins, g.base())
+			// Keep the registered client so the next login reuses it instead
+			// of registering another one with the host.
+			cfg.Logins[g.base()] = config.Login{ClientID: login.ClientID}
 			if err := cfg.Save(); err != nil {
 				return err
 			}
@@ -127,7 +130,7 @@ func (g *globals) statusCommand() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(out, "API:     %s\nConfig:  %s\n", g.base(), path)
-			if login, ok := cfg.Logins[g.base()]; ok {
+			if login, ok := cfg.Logins[g.base()]; ok && login.AccessToken != "" {
 				state := "valid until " + login.ExpiresAt.Local().Format(time.DateTime)
 				if time.Now().After(login.ExpiresAt) {
 					state = "access token expired; refreshed on next use"

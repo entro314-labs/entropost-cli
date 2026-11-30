@@ -172,6 +172,22 @@ func TestDomainsUseTheLoginAndRefreshIt(t *testing.T) {
 	if err != nil || !strings.Contains(out, "_entropost-challenge.acme.com") {
 		t.Fatalf("domains dns = %q, %v", out, err)
 	}
+
+	// Logging out drops the tokens but keeps the registered client, so the
+	// next login does not register another one.
+	if _, err := run(t, "logout", "--base-url", srv.URL); err != nil {
+		t.Fatalf("logout: %v", err)
+	}
+	saved, err = config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := saved.Logins[srv.URL]; got.ClientID != "client-1" || got.AccessToken != "" || got.RefreshToken != "" {
+		t.Fatalf("login after logout = %+v", got)
+	}
+	if _, err := run(t, "domains", "list", "--base-url", srv.URL); err == nil || !strings.Contains(err.Error(), "entropost login") {
+		t.Fatalf("domains list after logout: %v", err)
+	}
 }
 
 func TestWebhooksVerify(t *testing.T) {
