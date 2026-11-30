@@ -1,0 +1,100 @@
+version: 2
+
+project_name: entropost
+
+before:
+  hooks:
+    - go mod verify
+    - go test ./...
+    # Shell completions ship in the archives and the Homebrew cask.
+    - mkdir -p completions
+    - sh -c 'go run ./cmd/entropost completion bash > completions/entropost.bash'
+    - sh -c 'go run ./cmd/entropost completion zsh > completions/entropost.zsh'
+    - sh -c 'go run ./cmd/entropost completion fish > completions/entropost.fish'
+
+builds:
+  - id: entropost
+    main: ./cmd/entropost
+    binary: entropost
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .Commit }}
+      - -X main.date={{ .Date }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Version }}_
+      {{- if eq .Os "darwin" }}macOS
+      {{- else }}{{ .Os }}{{ end }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+      - completions/*
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^chore"
+      - "^test:"
+      - "^ci:"
+
+# brew install entro314-labs/tap/entropost
+homebrew_casks:
+  - name: entropost
+    ids: [default]
+    repository:
+      owner: entro314-labs
+      name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Casks
+    homepage: https://entropost.com
+    description: "Send email and manage sending domains on Entropost"
+    license: MIT
+    completions:
+      bash: completions/entropost.bash
+      zsh: completions/entropost.zsh
+      fish: completions/entropost.fish
+    # The binaries are not notarized: lift the quarantine flag on install.
+    custom_block: |
+      postflight_steps do
+        on_macos do
+          run "/usr/bin/xattr",
+              args: ["-dr", "com.apple.quarantine", "entropost"],
+              chdir: ".",
+              must_succeed: false
+        end
+      end
+    skip_upload: "{{ .IsSnapshot }}"
+
+release:
+  draft: false
+  prerelease: auto
+  footer: |
+    Install: `brew install entro314-labs/tap/entropost`, or
+    `go install github.com/entro314-labs/entropost-cli/cmd/entropost@{{ .Tag }}`,
+    or download the archive for your platform below.
