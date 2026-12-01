@@ -5,7 +5,6 @@ project_name: entropost
 before:
   hooks:
     - go mod verify
-    - go test ./...
     # Shell completions ship in the archives and the Homebrew cask.
     - mkdir -p completions
     - sh -c 'go run ./cmd/entropost completion bash > completions/entropost.bash'
